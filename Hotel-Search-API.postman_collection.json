@@ -1,0 +1,1338 @@
+{
+  "info": {
+    "name": "Hotel Search Microservice API",
+    "_postman_id": "a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d",
+    "description": "# Hotel Search Microservice API\n\nComplete API collection for testing hotel search aggregation service with multiple suppliers.\n\n## Features\n- Multi-supplier aggregation (TCP + HTTP)\n- Circuit breaker pattern\n- Caching with 60s TTL\n- Currency conversion (USD/EUR/GBP)\n- Partial failure handling\n- Comprehensive input validation\n- Date order validation (checkOut > checkIn)\n\n## Quick Start\n1. Import this collection into Postman\n2. Import environment file (optional)\n3. Start services: `yarn start:all`\n4. Run requests or use Collection Runner\n\n## Test Coverage\n- ✅ Basic search operations\n- ✅ Pagination\n- ✅ Currency conversion\n- ✅ Caching\n- ✅ Timeout handling\n- ✅ Failure scenarios\n- ✅ Circuit breaker\n- ✅ Input validation (including date order)\n- ✅ Error handling\n\n## Environment Variables\nSet `base_url` to `http://localhost:3000`",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Search API",
+      "item": [
+        {
+          "name": "Basic Search - USD",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Response has meta and data\", function () {",
+                  "    pm.expect(response).to.have.property('meta');",
+                  "    pm.expect(response).to.have.property('data');",
+                  "});",
+                  "",
+                  "pm.test(\"Meta has required fields\", function () {",
+                  "    pm.expect(response.meta).to.have.property('total');",
+                  "    pm.expect(response.meta).to.have.property('page');",
+                  "    pm.expect(response.meta).to.have.property('pageSize');",
+                  "    pm.expect(response.meta).to.have.property('currency');",
+                  "    pm.expect(response.meta).to.have.property('partialFailure');",
+                  "    pm.expect(response.meta).to.have.property('errors');",
+                  "    pm.expect(response.meta).to.have.property('elapsedMs');",
+                  "});",
+                  "",
+                  "pm.test(\"Currency is USD\", function () {",
+                  "    pm.expect(response.meta.currency).to.equal('USD');",
+                  "});",
+                  "",
+                  "pm.test(\"Data is an array\", function () {",
+                  "    pm.expect(response.data).to.be.an('array');",
+                  "});",
+                  "",
+                  "if (response.data.length > 0) {",
+                  "    pm.test(\"First hotel has required fields\", function () {",
+                  "        const hotel = response.data[0];",
+                  "        pm.expect(hotel).to.have.property('hotelId');",
+                  "        pm.expect(hotel).to.have.property('name');",
+                  "        pm.expect(hotel).to.have.property('city');",
+                  "        pm.expect(hotel).to.have.property('starRating');",
+                  "        pm.expect(hotel).to.have.property('address');",
+                  "        pm.expect(hotel).to.have.property('supplier');",
+                  "        pm.expect(hotel).to.have.property('rooms');",
+                  "        pm.expect(hotel).to.have.property('images');",
+                  "    });",
+                  "    ",
+                  "    pm.test(\"Hotels are sorted by price ascending\", function () {",
+                  "        for (let i = 1; i < response.data.length; i++) {",
+                  "            const prevPrice = response.data[i-1].rooms[0]?.price.total || 0;",
+                  "            const currPrice = response.data[i].rooms[0]?.price.total || 0;",
+                  "            pm.expect(currPrice).to.be.at.least(prevPrice);",
+                  "        }",
+                  "    });",
+                  "    ",
+                  "    pm.test(\"All prices are in USD\", function () {",
+                  "        response.data.forEach(hotel => {",
+                  "            hotel.rooms.forEach(room => {",
+                  "                pm.expect(room.price.currency).to.equal('USD');",
+                  "            });",
+                  "        });",
+                  "    });",
+                  "",
+                  "    pm.test(\"Room has price details\", function () {",
+                  "        const room = response.data[0].rooms[0];",
+                  "        pm.expect(room.price).to.have.property('base');",
+                  "        pm.expect(room.price).to.have.property('taxes');",
+                  "        pm.expect(room.price).to.have.property('total');",
+                  "    });",
+                  "}",
+                  "",
+                  "pm.test(\"Response time is acceptable\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});",
+                  "",
+                  "pm.environment.set(\"total_results\", response.meta.total);",
+                  "console.log(`✅ Found ${response.meta.total} hotels in ${response.meta.elapsedMs}ms`);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&currency=USD&page=1&pageSize=20",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {
+                  "key": "city",
+                  "value": "PRG",
+                  "description": "City code (e.g., PRG, NYC, LON)"
+                },
+                {
+                  "key": "checkIn",
+                  "value": "2025-11-10",
+                  "description": "Check-in date (YYYY-MM-DD)"
+                },
+                {
+                  "key": "checkOut",
+                  "value": "2025-11-12",
+                  "description": "Check-out date (YYYY-MM-DD)"
+                },
+                {
+                  "key": "adults",
+                  "value": "2",
+                  "description": "Number of adults (minimum 1)"
+                },
+                {
+                  "key": "currency",
+                  "value": "USD",
+                  "description": "Currency code (USD, EUR, GBP)"
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number (minimum 1)"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20",
+                  "description": "Results per page (1-100)"
+                }
+              ]
+            },
+            "description": "Basic hotel search with all standard parameters. Returns aggregated results from both suppliers with prices in USD, sorted by cheapest room price."
+          },
+          "response": []
+        },
+        {
+          "name": "Search with EUR Currency",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Currency is EUR\", function () {",
+                  "    pm.expect(response.meta.currency).to.equal('EUR');",
+                  "});",
+                  "",
+                  "pm.test(\"All prices converted to EUR\", function () {",
+                  "    response.data.forEach(hotel => {",
+                  "        hotel.rooms.forEach(room => {",
+                  "            pm.expect(room.price.currency).to.equal('EUR');",
+                  "            pm.expect(room.price.total).to.be.a('number');",
+                  "            pm.expect(room.price.total).to.be.above(0);",
+                  "        });",
+                  "    });",
+                  "});",
+                  "",
+                  "pm.test(\"Prices are rounded to 2 decimals\", function () {",
+                  "    response.data.forEach(hotel => {",
+                  "        hotel.rooms.forEach(room => {",
+                  "            const total = room.price.total.toString();",
+                  "            const decimals = total.split('.')[1];",
+                  "            if (decimals) {",
+                  "                pm.expect(decimals.length).to.be.at.most(2);",
+                  "            }",
+                  "        });",
+                  "    });",
+                  "});",
+                  "",
+                  "console.log(`✅ Currency conversion to EUR working correctly`);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&currency=EUR",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"},
+                {"key": "currency", "value": "EUR"}
+              ]
+            },
+            "description": "Test currency conversion to EUR. All prices from suppliers (USD/EUR) should be converted to EUR using configured exchange rates."
+          },
+          "response": []
+        },
+        {
+          "name": "Search with GBP Currency",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Currency is GBP\", function () {",
+                  "    pm.expect(response.meta.currency).to.equal('GBP');",
+                  "});",
+                  "",
+                  "pm.test(\"All prices converted to GBP\", function () {",
+                  "    response.data.forEach(hotel => {",
+                  "        hotel.rooms.forEach(room => {",
+                  "            pm.expect(room.price.currency).to.equal('GBP');",
+                  "        });",
+                  "    });",
+                  "});",
+                  "",
+                  "console.log(`✅ Currency conversion to GBP working correctly`);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&currency=GBP",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"},
+                {"key": "currency", "value": "GBP"}
+              ]
+            },
+            "description": "Test currency conversion to GBP."
+          },
+          "response": []
+        },
+        {
+          "name": "Pagination - Page 1 (Size 3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Page is 1\", function () {",
+                  "    pm.expect(response.meta.page).to.equal(1);",
+                  "});",
+                  "",
+                  "pm.test(\"Page size is 3\", function () {",
+                  "    pm.expect(response.meta.pageSize).to.equal(3);",
+                  "});",
+                  "",
+                  "pm.test(\"Data length does not exceed page size\", function () {",
+                  "    pm.expect(response.data.length).to.be.at.most(3);",
+                  "});",
+                  "",
+                  "pm.test(\"Total is reported\", function () {",
+                  "    pm.expect(response.meta.total).to.be.a('number');",
+                  "    pm.expect(response.meta.total).to.be.at.least(0);",
+                  "});",
+                  "",
+                  "if (response.data.length > 0) {",
+                  "    pm.environment.set(\"first_hotel_id\", response.data[0].hotelId);",
+                  "}",
+                  "",
+                  "console.log(`✅ Pagination working: Page ${response.meta.page}, showing ${response.data.length} of ${response.meta.total} total`);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&page=1&pageSize=3",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"},
+                {"key": "page", "value": "1"},
+                {"key": "pageSize", "value": "3"}
+              ]
+            },
+            "description": "Test pagination with small page size."
+          },
+          "response": []
+        },
+        {
+          "name": "Pagination - Page 2 (Size 3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Page is 2\", function () {",
+                  "    pm.expect(response.meta.page).to.equal(2);",
+                  "});",
+                  "",
+                  "const firstHotelId = pm.environment.get(\"first_hotel_id\");",
+                  "if (firstHotelId && response.data.length > 0) {",
+                  "    pm.test(\"Page 2 has different hotels than page 1\", function () {",
+                  "        const ids = response.data.map(h => h.hotelId);",
+                  "        pm.expect(ids).to.not.include(firstHotelId);",
+                  "    });",
+                  "}",
+                  "",
+                  "console.log(`✅ Page 2 loaded with ${response.data.length} hotels`);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&page=2&pageSize=3",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"},
+                {"key": "page", "value": "2"},
+                {"key": "pageSize", "value": "3"}
+              ]
+            },
+            "description": "Test second page of results."
+          },
+          "response": []
+        },
+        {
+          "name": "Cache Test - First Call",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.environment.set(\"first_call_elapsed\", response.meta.elapsedMs);",
+                  "",
+                  "console.log(`⏱️ First call elapsed: ${response.meta.elapsedMs}ms`);",
+                  "console.log('👉 Now run the \"Cache Test - Second Call\" immediately!');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=NYC&checkIn=2025-12-01&checkOut=2025-12-05&adults=2&currency=USD",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "NYC"},
+                {"key": "checkIn", "value": "2025-12-01"},
+                {"key": "checkOut", "value": "2025-12-05"},
+                {"key": "adults", "value": "2"},
+                {"key": "currency", "value": "USD"}
+              ]
+            },
+            "description": "First call to populate cache. Record the elapsed time, then immediately run the second cache test."
+          },
+          "response": []
+        },
+        {
+          "name": "Cache Test - Second Call (Cached)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "const firstCallElapsed = parseInt(pm.environment.get(\"first_call_elapsed\") || 1000);",
+                  "",
+                  "console.log(`⚡ Second call elapsed: ${response.meta.elapsedMs}ms`);",
+                  "console.log(`📊 First call elapsed: ${firstCallElapsed}ms`);",
+                  "console.log(`🚀 Improvement: ${Math.round((1 - response.meta.elapsedMs/firstCallElapsed) * 100)}% faster!`);",
+                  "",
+                  "pm.test(\"Cached response is significantly faster\", function () {",
+                  "    pm.expect(response.meta.elapsedMs).to.be.below(firstCallElapsed * 0.5);",
+                  "});",
+                  "",
+                  "pm.test(\"Returns same data structure\", function () {",
+                  "    pm.expect(response).to.have.property('meta');",
+                  "    pm.expect(response).to.have.property('data');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=NYC&checkIn=2025-12-01&checkOut=2025-12-05&adults=2&currency=USD",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "NYC"},
+                {"key": "checkIn", "value": "2025-12-01"},
+                {"key": "checkOut", "value": "2025-12-05"},
+                {"key": "adults", "value": "2"},
+                {"key": "currency", "value": "USD"}
+              ]
+            },
+            "description": "Second identical call should return cached results much faster (< 50% of first call time)."
+          },
+          "response": []
+        },
+        {
+          "name": "Different City Search",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Returns results\", function () {",
+                  "    pm.expect(response.data).to.be.an('array');",
+                  "});",
+                  "",
+                  "if (response.data.length > 0) {",
+                  "    pm.test(\"Hotels are in requested city\", function () {",
+                  "        response.data.forEach(hotel => {",
+                  "            pm.expect(hotel.city).to.equal('NYC');",
+                  "        });",
+                  "    });",
+                  "}",
+                  "",
+                  "console.log(`✅ Found ${response.meta.total} hotels in NYC`);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=NYC&checkIn=2025-11-10&checkOut=2025-11-12&adults=2",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "NYC"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"}
+              ]
+            },
+            "description": "Search for hotels in a different city."
+          },
+          "response": []
+        }
+      ],
+      "description": "Standard search operations testing normal functionality including pagination, currency conversion, and caching."
+    },
+    {
+      "name": "Resilience & Failure Tests",
+      "item": [
+        {
+          "name": "Timeout Simulation - 2000ms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 (partial results)\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Partial failure flag is set\", function () {",
+                  "    pm.expect(response.meta.partialFailure).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test(\"Errors array contains timeout message\", function () {",
+                  "    pm.expect(response.meta.errors).to.be.an('array');",
+                  "    pm.expect(response.meta.errors.length).to.be.greaterThan(0);",
+                  "    const hasTimeout = response.meta.errors.some(err => ",
+                  "        err.toLowerCase().includes('timeout')",
+                  "    );",
+                  "    pm.expect(hasTimeout).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test(\"Still returns results from working supplier\", function () {",
+                  "    pm.expect(response.data).to.be.an('array');",
+                  "});",
+                  "",
+                  "console.log(`⚠️ Timeout test completed. Errors: ${JSON.stringify(response.meta.errors)}`);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&delayMs=2000",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"},
+                {
+                  "key": "delayMs",
+                  "value": "2000",
+                  "description": "Simulates 2000ms delay (exceeds 1500ms timeout)"
+                }
+              ]
+            },
+            "description": "Simulates a supplier timeout by adding 2000ms delay (exceeds configured 1500ms timeout). Should return partial results with partialFailure=true."
+          },
+          "response": []
+        },
+        {
+          "name": "Supplier Failure Simulation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 (graceful degradation)\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Partial failure flag is set\", function () {",
+                  "    pm.expect(response.meta.partialFailure).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test(\"Errors array is not empty\", function () {",
+                  "    pm.expect(response.meta.errors).to.be.an('array');",
+                  "    pm.expect(response.meta.errors.length).to.be.greaterThan(0);",
+                  "});",
+                  "",
+                  "pm.test(\"Returns available results\", function () {",
+                  "    pm.expect(response.data).to.be.an('array');",
+                  "});",
+                  "",
+                  "console.log(`⚠️ Failure test: ${response.meta.errors.length} errors reported`);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&fail=true",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"},
+                {
+                  "key": "fail",
+                  "value": "true",
+                  "description": "Simulates supplier throwing error"
+                }
+              ]
+            },
+            "description": "Simulates a supplier throwing an error. System should gracefully handle and return partial results."
+          },
+          "response": []
+        },
+        {
+          "name": "Circuit Breaker - Failure 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Has partial failure\", function () {",
+                  "    pm.expect(response.meta.partialFailure).to.be.true;",
+                  "});",
+                  "",
+                  "console.log('🔴 Circuit Breaker Test 1/3: First failure recorded');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=LON&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&fail=true",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "LON"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"},
+                {"key": "fail", "value": "true"}
+              ]
+            },
+            "description": "First failure to trigger circuit breaker. Run this request 3 times consecutively to open the circuit."
+          },
+          "response": []
+        },
+        {
+          "name": "Circuit Breaker - Failure 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "console.log('🔴 Circuit Breaker Test 2/3: Second failure recorded');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=LON&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&fail=true",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "LON"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"},
+                {"key": "fail", "value": "true"}
+              ]
+            },
+            "description": "Second consecutive failure."
+          },
+          "response": []
+        },
+        {
+          "name": "Circuit Breaker - Failure 3 (Opens Circuit)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "console.log('🔴 Circuit Breaker Test 3/3: Third failure - Circuit should now be OPEN!');",
+                  "console.log('📊 Check server logs for circuit breaker state transition to OPEN');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=LON&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&fail=true",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "LON"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"},
+                {"key": "fail", "value": "true"}
+              ]
+            },
+            "description": "Third consecutive failure. Circuit breaker should OPEN after this request (threshold=3)."
+          },
+          "response": []
+        },
+        {
+          "name": "Circuit Breaker - Verify OPEN State",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Circuit breaker is preventing calls\", function () {",
+                  "    const hasCircuitBreakerError = response.meta.errors.some(err => ",
+                  "        err.toLowerCase().includes('circuit')",
+                  "    );",
+                  "    pm.expect(hasCircuitBreakerError).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test(\"Partial failure is true\", function () {",
+                  "    pm.expect(response.meta.partialFailure).to.be.true;",
+                  "});",
+                  "",
+                  "console.log('🔴 Circuit is OPEN - supplier calls are being blocked');",
+                  "console.log(`Errors: ${JSON.stringify(response.meta.errors)}`);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=LON&checkIn=2025-11-10&checkOut=2025-11-12&adults=2",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "LON"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"}
+              ]
+            },
+            "description": "Verify circuit is OPEN. Supplier should not be called, and error should mention circuit breaker."
+          },
+          "response": []
+        },
+        {
+          "name": "Combined - Timeout + Failure",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Handles multiple failure types\", function () {",
+                  "    pm.expect(response.meta.partialFailure).to.be.true;",
+                  "    pm.expect(response.meta.errors.length).to.be.greaterThan(0);",
+                  "});",
+                  "",
+                  "console.log('⚠️ Combined failure test completed');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&delayMs=2000&fail=true",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"},
+                {"key": "delayMs", "value": "2000"},
+                {"key": "fail", "value": "true"}
+              ]
+            },
+            "description": "Test handling of both timeout and failure simultaneously."
+          },
+          "response": []
+        }
+      ],
+      "description": "Test resilience features including timeouts, failures, partial results, and circuit breaker pattern."
+    },
+    {
+      "name": "Validation & Error Handling",
+      "item": [
+        {
+          "name": "Invalid Date Order - checkOut before checkIn",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Validation error for date order\", function () {",
+                  "    pm.expect(response.message).to.be.an('array');",
+                  "    const hasDateError = response.message.some(msg => ",
+                  "        msg.toLowerCase().includes('checkout') || msg.toLowerCase().includes('after')",
+                  "    );",
+                  "    pm.expect(hasDateError).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test(\"Error mentions checkOut must be after checkIn\", function () {",
+                  "    const errorMsg = JSON.stringify(response.message);",
+                  "    pm.expect(errorMsg.toLowerCase()).to.include('after');",
+                  "});",
+                  "",
+                  "console.log('✅ Date order validation working correctly!');",
+                  "console.log(`Error message: ${response.message}`);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-12&checkOut=2025-11-10&adults=2",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {
+                  "key": "checkIn",
+                  "value": "2025-11-12",
+                  "description": "Later date"
+                },
+                {
+                  "key": "checkOut",
+                  "value": "2025-11-10",
+                  "description": "Earlier date (INVALID - should be after checkIn)"
+                },
+                {"key": "adults", "value": "2"}
+              ]
+            },
+            "description": "🆕 Tests custom date validation. checkOut must be after checkIn. This should return 400 with error: 'checkOut date must be after checkIn date'."
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Date Order - Same Date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Validation error for same date\", function () {",
+                  "    pm.expect(response.message).to.be.an('array');",
+                  "    const hasDateError = response.message.some(msg => ",
+                  "        msg.toLowerCase().includes('after')",
+                  "    );",
+                  "    pm.expect(hasDateError).to.be.true;",
+                  "});",
+                  "",
+                  "console.log('✅ Same-date validation working correctly!');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-10&adults=2",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {
+                  "key": "checkIn",
+                  "value": "2025-11-10",
+                  "description": "Same date"
+                },
+                {
+                  "key": "checkOut",
+                  "value": "2025-11-10",
+                  "description": "Same date (INVALID - must be AFTER checkIn)"
+                },
+                {"key": "adults", "value": "2"}
+              ]
+            },
+            "description": "🆕 Tests that checkOut must be strictly AFTER checkIn (not equal). Should return 400 error."
+          },
+          "response": []
+        },
+        {
+          "name": "Missing Required Field - city",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Error message is present\", function () {",
+                  "    pm.expect(response).to.have.property('message');",
+                  "});",
+                  "",
+                  "pm.test(\"Has validation error details\", function () {",
+                  "    pm.expect(response.statusCode).to.equal(400);",
+                  "});",
+                  "",
+                  "console.log('✅ Missing field validation working');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?checkIn=2025-11-10&checkOut=2025-11-12&adults=2",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"}
+              ]
+            },
+            "description": "Missing required 'city' parameter should return 400 Bad Request."
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Date Format",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Validation error for date format\", function () {",
+                  "    pm.expect(response.message).to.be.an('array');",
+                  "});",
+                  "",
+                  "console.log('✅ Date format validation working');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=11-10-2025&checkOut=2025-11-12&adults=2",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {
+                  "key": "checkIn",
+                  "value": "11-10-2025",
+                  "description": "Invalid format - should be YYYY-MM-DD"
+                },
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"}
+              ]
+            },
+            "description": "Invalid date format (should be YYYY-MM-DD) returns 400."
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Adults - Zero",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Error mentions adults minimum\", function () {",
+                  "    const errorMsg = JSON.stringify(response.message);",
+                  "    pm.expect(errorMsg.toLowerCase()).to.include('adults');",
+                  "});",
+                  "",
+                  "console.log('✅ Adults minimum validation working');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-12&adults=0",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {
+                  "key": "adults",
+                  "value": "0",
+                  "description": "Must be at least 1"
+                }
+              ]
+            },
+            "description": "Adults must be at least 1."
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Adults - Negative",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "console.log('✅ Negative adults validation working');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-12&adults=-1",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "-1"}
+              ]
+            },
+            "description": "Negative number of adults should be rejected."
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Page - Zero",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "console.log('✅ Page minimum validation working');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&page=0",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"},
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Must be at least 1"
+                }
+              ]
+            },
+            "description": "Page number must be at least 1."
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Page Size - Too Large",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "console.log('✅ Page size maximum validation working');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&pageSize=101",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"},
+                {
+                  "key": "pageSize",
+                  "value": "101",
+                  "description": "Maximum is 100"
+                }
+              ]
+            },
+            "description": "Page size cannot exceed 100."
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Page Size - Zero",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "console.log('✅ Page size minimum validation working');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/search?city=PRG&checkIn=2025-11-10&checkOut=2025-11-12&adults=2&pageSize=0",
+              "host": ["{{base_url}}"],
+              "path": ["search"],
+              "query": [
+                {"key": "city", "value": "PRG"},
+                {"key": "checkIn", "value": "2025-11-10"},
+                {"key": "checkOut", "value": "2025-11-12"},
+                {"key": "adults", "value": "2"},
+                {"key": "pageSize", "value": "0"}
+              ]
+            },
+            "description": "Page size must be at least 1."
+          },
+          "response": []
+        }
+      ],
+      "description": "Test input validation and error handling for various invalid inputs, including custom date order validation."
+    },
+    {
+      "name": "Documentation & Health",
+      "item": [
+        {
+          "name": "Swagger JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Has OpenAPI structure\", function () {",
+                  "    pm.expect(response).to.have.property('openapi');",
+                  "    pm.expect(response).to.have.property('paths');",
+                  "    pm.expect(response).to.have.property('info');",
+                  "});",
+                  "",
+                  "pm.test(\"Has search endpoint documented\", function () {",
+                  "    pm.expect(response.paths).to.have.property('/search');",
+                  "});",
+                  "",
+                  "console.log('✅ OpenAPI documentation available');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/docs-json",
+              "host": ["{{base_url}}"],
+              "path": ["docs-json"]
+            },
+            "description": "Get OpenAPI specification in JSON format."
+          },
+          "response": []
+        },
+        {
+          "name": "Swagger UI",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/docs",
+              "host": ["{{base_url}}"],
+              "path": ["docs"]
+            },
+            "description": "Access interactive Swagger UI documentation."
+          },
+          "response": []
+        }
+      ],
+      "description": "Access API documentation and OpenAPI specification endpoints."
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global pre-request script",
+          "console.log(`🚀 Running request: ${pm.info.requestName}`);"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global test script",
+          "pm.test(\"Response is JSON\", function () {",
+          "    pm.response.to.be.json;",
+          "});"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    }
+  ]
+}
